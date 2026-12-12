@@ -25,6 +25,7 @@ Download the source archive and copy the extracted files straight into your Home
 1. When the recuperator is in range you will see a suggestion card in **Settings → Devices & Services** prompting you to add the Prana BLE device—accept it to start the flow.
 2. If no suggestion appears, choose **Add integration**, search for **Prana BLE**, and follow the manual flow. Enter the BLE MAC address only if Home Assistant did not prefill it—the integration trims the advertised name automatically.
 3. Set the maximum speed (default 5) and update interval (default 30 seconds). You can change these later from the integration options.
+4. Leave **Speed control method** on *Direct* unless speed changes have no effect on your unit. Older units (e.g. Prana 150 without built-in sensors) ignore direct speed commands; switch to *Step up/down* for them; the integration then moves the speed one level at a time until it reaches the target.
 
 ## Supported devices
 The protocol is proprietary, and device compatibility is unknown.
