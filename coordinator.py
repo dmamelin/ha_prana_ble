@@ -195,7 +195,8 @@ class PranaCoordinator(DataUpdateCoordinator[PranaState]):
         return self._stale_threshold
 
     async def async_shutdown(self) -> None:
-        """Close BLE connection for this coordinator."""
+        """Stop polling and close the BLE connection for this coordinator."""
+        await super().async_shutdown()
         self._fail_pending_notification(BleakError("Coordinator shutdown"))
         await self._invalidate_client()
 
