@@ -150,8 +150,7 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
         elif percentage is not None:
             await self.async_set_percentage(percentage)
         else:
-            if not self.is_on:
-                await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
+            await self._async_set_power(True)
 
     async def async_set_percentage(self, percentage: int) -> None:
         level = self._percentage_to_level(percentage)
@@ -175,8 +174,7 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
         """
         self._step_target = level
         async with self._step_lock:
-            if not self.is_on:
-                await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
+            await self._async_set_power(True)
 
             up, down = self.entity_description.step_cmd
             for _ in range(int(self._attr_speed_count) + 1):
@@ -194,5 +192,10 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
                     return
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        if self.is_on:
-            await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
+        await self._async_set_power(False)
+
+    async def _async_set_power(self, on: bool) -> None:
+        """Toggle power only if the device is not already in the requested state."""
+        await self.coordinator.async_send_toggle(
+            self.entity_description.speed_cmd.get(0), self._get_key("power"), on
+        )

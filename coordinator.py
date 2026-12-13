@@ -201,22 +201,47 @@ class PranaCoordinator(DataUpdateCoordinator[PranaState]):
 
     async def async_send_command(self, command: PranaCommand) -> None:
         """Send a Prana command and refresh device state."""
+        client = await self._async_command_client()
+
+        async with self._operation_lock:
+            await self._async_write_locked(client, command)
+
+        await self.async_refresh()
+
+    async def async_send_toggle(self, command: PranaCommand, attr: str, target: bool) -> None:
+        """Send a toggle command only if the device state differs from target.
+
+        The state is re-read under the operation lock right before sending, so
+        concurrent calls cannot both toggle based on the same stale state.
+        """
+        client = await self._async_command_client()
+
+        async with self._operation_lock:
+            await self._async_request_state_locked(client)
+            if bool(getattr(self.data, attr)) == target:
+                _LOGGER.debug("Prana %s is already %s, skipping %s", attr, target, command)
+                self.async_set_updated_data(self.data)
+                return
+            await self._async_write_locked(client, command)
+
+        await self.async_refresh()
+
+    async def _async_command_client(self) -> BleakClientWithServiceCache:
         try:
-            client = await self._ensure_client()
+            return await self._ensure_client()
         except BleakError as err:
             raise UpdateFailed(f"Failed to connect before sending command: {err}") from err
 
-        async with self._operation_lock:
-            try:
-                _LOGGER.debug("Sending Prana BLE command: %s", command)
-                resp = await client.write_gatt_char(CONTROL_RW_CHARACTERISTIC_UUID, command.payload, True)
-                if resp:
-                    _LOGGER.debug("Command response: %s", resp)
-            except BleakError as err:
-                await self._invalidate_client(client)
-                raise UpdateFailed(f"BLE error while sending command: {err}") from err
-
-        await self.async_refresh()
+    async def _async_write_locked(self, client: BleakClientWithServiceCache, command: PranaCommand) -> None:
+        """Write a command assuming the operation lock is held."""
+        try:
+            _LOGGER.debug("Sending Prana BLE command: %s", command)
+            resp = await client.write_gatt_char(CONTROL_RW_CHARACTERISTIC_UUID, command.payload, True)
+            if resp:
+                _LOGGER.debug("Command response: %s", resp)
+        except BleakError as err:
+            await self._invalidate_client(client)
+            raise UpdateFailed(f"BLE error while sending command: {err}") from err
 
     async def _async_request_state_locked(self, client: BleakClientWithServiceCache) -> PranaState:
         """Request state assuming the operation lock is held."""

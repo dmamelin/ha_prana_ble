@@ -62,9 +62,11 @@ class PranaSwitchEntity(PranaBaseEntity, SwitchEntity):
         return self.native_value
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        if not self.is_on:
-            await self.coordinator.async_send_command(self.entity_description.toggle_cmd)
+        await self.coordinator.async_send_toggle(
+            self.entity_description.toggle_cmd, self.entity_description.key, True
+        )
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        if self.is_on:
-            await self.coordinator.async_send_command(self.entity_description.toggle_cmd)
+        await self.coordinator.async_send_toggle(
+            self.entity_description.toggle_cmd, self.entity_description.key, False
+        )
