@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -83,6 +84,10 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
     def __init__(self, coordinator: PranaCoordinator, entity_description: PranaFanEntityDescription) -> None:
         super().__init__(coordinator, entity_description)
         self._attr_speed_count = coordinator.max_speed
+        # Step speed control is not idempotent: serialize stepping and let the
+        # running loop pick up the latest requested level.
+        self._step_lock = asyncio.Lock()
+        self._step_target: int | None = None
         _LOGGER.debug(
             "Creating Prana fan entity %s (%s)",
             entity_description.key,
@@ -164,23 +169,29 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
         Each command is followed by a state refresh, so the loop stops as
         soon as the reported level matches the target, or if a step has no
         effect (e.g. the device is already at its limit).
-        """
-        if not self.is_on:
-            await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
 
-        up, down = self.entity_description.step_cmd
-        for _ in range(int(self._attr_speed_count) + 1):
-            current = self._current_speed_level
-            if current is None or current == level:
-                return
-            await self.coordinator.async_send_command(up if level > current else down)
-            if self._current_speed_level == current:
-                _LOGGER.debug(
-                    "Prana fan %s speed stayed at %s after a step command, stopping",
-                    self.entity_description.key,
-                    current,
-                )
-                return
+        Concurrent calls are serialized; a call arriving while stepping is in
+        progress only updates the target, which the running loop follows.
+        """
+        self._step_target = level
+        async with self._step_lock:
+            if not self.is_on:
+                await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
+
+            up, down = self.entity_description.step_cmd
+            for _ in range(int(self._attr_speed_count) + 1):
+                target = self._step_target
+                current = self._current_speed_level
+                if target is None or current is None or current == target or not self.is_on:
+                    return
+                await self.coordinator.async_send_command(up if target > current else down)
+                if self._current_speed_level == current:
+                    _LOGGER.debug(
+                        "Prana fan %s speed stayed at %s after a step command, stopping",
+                        self.entity_description.key,
+                        current,
+                    )
+                    return
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self.is_on:
