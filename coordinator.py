@@ -48,6 +48,7 @@ class PranaCoordinator(DataUpdateCoordinator[PranaState]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=f"Prana BLE ({entry.title})",
             update_interval=timedelta(seconds=update_interval_seconds),
         )
