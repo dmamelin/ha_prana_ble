@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Callable
+from dataclasses import dataclass
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -22,7 +21,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .coordinator import PranaCoordinator
 from .entity import PranaBaseEntity
-from .protocol import PranaState
 
 
 async def async_setup_entry(_: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
@@ -36,7 +34,6 @@ async def async_setup_entry(_: HomeAssistant, entry: ConfigEntry, async_add_enti
 @dataclass(frozen=True, slots=True)
 class PranaSensorDescription(SensorEntityDescription):
     """Describes a Prana sensor."""
-    value_fn: Callable[[PranaState], Any] = field(default=lambda state: None),
 
 
 SENSOR_DESCRIPTIONS: tuple[PranaSensorDescription, ...] = (
