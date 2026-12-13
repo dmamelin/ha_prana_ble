@@ -12,7 +12,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .coordinator import PranaCoordinator
 from .entity import PranaBaseEntity
-from .protocol import PranaSetCommand, SPEED, SPEED_IN, SPEED_OUT, MODE
+from .protocol import (
+    MODE,
+    SPEED,
+    SPEED_IN,
+    SPEED_IN_STEP,
+    SPEED_OUT,
+    SPEED_OUT_STEP,
+    SPEED_STEP,
+    PranaSetCommand,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +37,8 @@ async def async_setup_entry(_: HomeAssistant, entry: ConfigEntry, async_add_enti
 @dataclass(frozen=True, slots=True)
 class PranaFanEntityDescription(FanEntityDescription):
     speed_cmd: dict[int, PranaSetCommand] = None
+    # (up, down) incremental commands used by the "step" speed control option
+    step_cmd: tuple[PranaSetCommand, PranaSetCommand] = None
 
 
 FAN_ENTITY_DESCRIPTIONS: tuple[PranaFanEntityDescription, ...] = (
@@ -36,12 +47,14 @@ FAN_ENTITY_DESCRIPTIONS: tuple[PranaFanEntityDescription, ...] = (
         translation_key="fan",
         name="",
         speed_cmd=SPEED,
+        step_cmd=SPEED_STEP,
     ),
     PranaFanEntityDescription(
         key="in",
         translation_key="fan_in",
         name="In",
         speed_cmd=SPEED_IN,
+        step_cmd=SPEED_IN_STEP,
         icon="mdi:fan-chevron-down",
     ),
     PranaFanEntityDescription(
@@ -49,6 +62,7 @@ FAN_ENTITY_DESCRIPTIONS: tuple[PranaFanEntityDescription, ...] = (
         translation_key="fan_out",
         name="Out",
         speed_cmd=SPEED_OUT,
+        step_cmd=SPEED_OUT_STEP,
         icon="mdi:fan-chevron-up",
     ),
 )
@@ -138,8 +152,35 @@ class PranaFanEntity(PranaBaseEntity, FanEntity):
         level = self._percentage_to_level(percentage)
         if level == 0:
             await self.async_turn_off()
+        elif self.coordinator.step_speed_control:
+            await self._async_step_to_level(level)
         else:
             await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(level))
+
+    async def _async_step_to_level(self, level: int) -> None:
+        """Reach the target level with incremental up/down commands.
+
+        Used for older firmware that ignores the absolute speed commands.
+        Each command is followed by a state refresh, so the loop stops as
+        soon as the reported level matches the target, or if a step has no
+        effect (e.g. the device is already at its limit).
+        """
+        if not self.is_on:
+            await self.coordinator.async_send_command(self.entity_description.speed_cmd.get(0))
+
+        up, down = self.entity_description.step_cmd
+        for _ in range(int(self._attr_speed_count) + 1):
+            current = self._current_speed_level
+            if current is None or current == level:
+                return
+            await self.coordinator.async_send_command(up if level > current else down)
+            if self._current_speed_level == current:
+                _LOGGER.debug(
+                    "Prana fan %s speed stayed at %s after a step command, stopping",
+                    self.entity_description.key,
+                    current,
+                )
+                return
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self.is_on:

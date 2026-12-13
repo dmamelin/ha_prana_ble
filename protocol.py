@@ -104,6 +104,13 @@ SPEED_IN = {i: (TOGGLE_IN if i == 0 else PranaSetCommand(30 + i)) for i in range
 SPEED_OUT = {i: (TOGGLE_OUT if i == 0 else PranaSetCommand(40 + i)) for i in range(MAX_SPEED + 1)}
 SPEED = {i: (TOGGLE if i == 0 else PranaSetCommand(50 + i)) for i in range(MAX_SPEED + 1)}
 
+# Incremental speed commands (up, down). Older firmware (e.g. early Prana 150
+# units without built-in sensors) ignores the absolute speed commands above but
+# accepts these, so they are used when the "step" speed control option is set.
+SPEED_STEP = (PranaSetCommand(0x0C), PranaSetCommand(0x0B))
+SPEED_IN_STEP = (PranaSetCommand(0x0E), PranaSetCommand(0x0F))
+SPEED_OUT_STEP = (PranaSetCommand(0x11), PranaSetCommand(0x12))
+
 FLOWS_LOCK_TOGGLE = PranaSetCommand(0x09)
 WINTER_MODE_TOGGLE = PranaSetCommand(0x16)
 MINI_HEATING_TOGGLE = PranaSetCommand(0x05)

@@ -13,7 +13,11 @@
         "data": {
           "mac": "Bluetooth MAC address",
           "max_speed": "Maximum speed",
-          "update_interval": "Update interval (seconds)"
+          "update_interval": "Update interval (seconds)",
+          "speed_control": "Speed control method"
+        },
+        "data_description": {
+          "speed_control": "Use \"Step up/down\" for older units (e.g. Prana 150 without built-in sensors) that ignore direct speed changes."
         }
       }
     }
@@ -24,7 +28,11 @@
         "title": "Prana options",
         "data": {
           "max_speed": "Maximum speed",
-          "update_interval": "Update interval (seconds)"
+          "update_interval": "Update interval (seconds)",
+          "speed_control": "Speed control method"
+        },
+        "data_description": {
+          "speed_control": "Use \"Step up/down\" for older units (e.g. Prana 150 without built-in sensors) that ignore direct speed changes."
         }
       }
     }
@@ -115,6 +123,14 @@
       },
       "winter_mode": {
         "name": "Winter Mode"
+      }
+    }
+  },
+  "selector": {
+    "speed_control": {
+      "options": {
+        "absolute": "Direct (set speed)",
+        "step": "Step up/down (older firmware)"
       }
     }
   }

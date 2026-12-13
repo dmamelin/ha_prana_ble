@@ -15,7 +15,15 @@ from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.const import CONF_MAC
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from .const import DEFAULT_MAX_SPEED, CONF_MAX_SPEED, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+from .const import (
+    CONF_MAX_SPEED,
+    CONF_SPEED_CONTROL,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_MAX_SPEED,
+    DEFAULT_SPEED_CONTROL,
+    DEFAULT_UPDATE_INTERVAL,
+    SPEED_CONTROL_STEP,
+)
 from .protocol import (
     COMMAND_PREFIX,
     CONTROL_RW_CHARACTERISTIC_UUID,
@@ -47,6 +55,9 @@ class PranaCoordinator(DataUpdateCoordinator[PranaState]):
         self.entry = entry
         self.address: str | None = entry.data.get(CONF_MAC,"").upper()
         self.max_speed: int = entry.options.get(CONF_MAX_SPEED, DEFAULT_MAX_SPEED)
+        self.step_speed_control: bool = (
+            entry.options.get(CONF_SPEED_CONTROL, DEFAULT_SPEED_CONTROL) == SPEED_CONTROL_STEP
+        )
         self._stale_threshold = timedelta(seconds=update_interval_seconds * 3)
 
         # Preserve reference to higher-level client for entity services.

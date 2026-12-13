@@ -23,10 +23,14 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
 from .const import (
     CONF_MAX_SPEED,
+    CONF_SPEED_CONTROL,
     CONF_UPDATE_INTERVAL,
     DEFAULT_MAX_SPEED,
+    DEFAULT_SPEED_CONTROL,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
+    SPEED_CONTROL_ABSOLUTE,
+    SPEED_CONTROL_STEP,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +50,13 @@ OPTIONS_FIELDS = {
             max=10 * 60,
             step=1,
             mode=selector.NumberSelectorMode.BOX,
+        )
+    ),
+    vol.Required(CONF_SPEED_CONTROL, default=DEFAULT_SPEED_CONTROL): selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[SPEED_CONTROL_ABSOLUTE, SPEED_CONTROL_STEP],
+            translation_key=CONF_SPEED_CONTROL,
+            mode=selector.SelectSelectorMode.DROPDOWN,
         )
     ),
 }
@@ -79,6 +90,7 @@ class PranaBleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             mac = format_mac(mac_value)
             max_speed = user_input[CONF_MAX_SPEED]
             updating_interval = user_input[CONF_UPDATE_INTERVAL]
+            speed_control = user_input.get(CONF_SPEED_CONTROL, DEFAULT_SPEED_CONTROL)
 
             try:
                 self.discovered_name = await self._async_validate_input(mac)
@@ -98,6 +110,7 @@ class PranaBleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     options={
                         CONF_MAX_SPEED: max_speed,
                         CONF_UPDATE_INTERVAL: updating_interval,
+                        CONF_SPEED_CONTROL: speed_control,
                     },
                 )
 
