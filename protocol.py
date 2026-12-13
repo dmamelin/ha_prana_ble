@@ -193,12 +193,24 @@ class PranaState:
         self.humidity = int(data[STATE_INDEX_HUMIDITY] - 128)
         self.pressure = self.unpack(data, STATE_INDEX_PRESSURE)
 
-        self.temp_in = float(self.unpack(data, STATE_INDEX_TEMP_IN)) / 10
-        self.temp_outside = float(self.unpack(data, STATE_INDEX_TEMP_OUTSIDE)) / 10
-        self.temp_out = float(self.unpack(data, STATE_INDEX_TEMP_OUT)) / 10
+        self.temp_in = self.unpack_temperature(data, STATE_INDEX_TEMP_IN)
+        self.temp_outside = self.unpack_temperature(data, STATE_INDEX_TEMP_OUTSIDE)
+        self.temp_out = self.unpack_temperature(data, STATE_INDEX_TEMP_OUT)
 
         self.co2 = self.unpack(data, STATE_INDEX_CO2)
         self.tvoc = self.unpack(data, STATE_INDEX_TVOC)
 
     def unpack(self, data: bytearray, key: int) -> int:
         return struct.unpack_from(">h", data, key)[0] & 0b0011_1111_1111_1111
+
+    def unpack_temperature(self, data: bytearray, key: int) -> float:
+        """Decode a temperature in 0.1 °C as a signed 14-bit value.
+
+        The two upper bits are masked out as in unpack(). Raw values with bit 13
+        set (>= 819.2 °C) are physically impossible, so they are treated as
+        negative (two's complement), e.g. 0xFFCE -> -5.0 °C.
+        """
+        value = self.unpack(data, key)
+        if value & 0x2000:
+            value -= 0x4000
+        return value / 10
